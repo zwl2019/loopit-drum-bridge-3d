@@ -257,6 +257,20 @@ function env(g,t,peak,dec){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRam
 function kick(t,vol){const o=AC.createOscillator(),g=AC.createGain();o.type="sine";
   o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(44,t+0.11);
   env(g,t,vol||0.85,0.24);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.26);}
+/* taiko "don": deep skin drum - pitch-dropping body + stick/skin noise */
+function taiko(t,vol,base){const b=base||92;
+  const o=AC.createOscillator(),g=AC.createGain();o.type="sine";
+  o.frequency.setValueAtTime(b*1.9,t);o.frequency.exponentialRampToValueAtTime(b,t+0.09);
+  o.frequency.exponentialRampToValueAtTime(b*0.82,t+0.42);
+  env(g,t,vol||0.8,0.5);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.55);
+  const o2=AC.createOscillator(),g2=AC.createGain();o2.type="triangle";
+  o2.frequency.value=b*2.76;env(g2,t,(vol||0.8)*0.22,0.14);
+  o2.connect(g2);g2.connect(master);o2.start(t);o2.stop(t+0.18);
+  noiseHit(t,"bandpass",b*9,0.7,(vol||0.8)*0.28,0.07);}
+/* electronic clap: three fast noise bursts + tail, bandpassed bright */
+function clap(t,vol){const v=vol||0.4;
+  [0,0.012,0.024].forEach(d=>noiseHit(t+d,"bandpass",1500,1.1,v*0.55,0.045));
+  noiseHit(t+0.03,"bandpass",1300,0.9,v*0.7,0.22);}
 function noiseHit(t,type,freq,q,peak,dec){const s=AC.createBufferSource();s.buffer=noiseBuf;
   const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;
   const g=AC.createGain();env(g,t,peak,dec);s.connect(f);f.connect(g);g.connect(master);
@@ -278,14 +292,24 @@ function bassNote(t,freq){const o=AC.createOscillator(),g=AC.createGain(),f=AC.c
   o.type="sawtooth";o.frequency.value=freq;f.type="lowpass";f.frequency.value=420;
   env(g,t,0.22,0.34);o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+0.38);}
 function tomHit(lane,perfect){if(!AC)return;const t=AC.currentTime;
-  const base=[128,172,228][lane],o=AC.createOscillator(),g=AC.createGain();o.type="sine";
-  o.frequency.setValueAtTime(base*1.5,t);o.frequency.exponentialRampToValueAtTime(base,t+0.09);
-  env(g,t,perfect?0.65:0.5,0.3);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.33);
+  /* three lanes, three drums: low taiko / mid shime-style drum / e-clap */
+  if(lane===0){taiko(t,perfect?0.85:0.65,78);}
+  else if(lane===1){taiko(t,perfect?0.7:0.55,128);
+    const o=AC.createOscillator(),g=AC.createGain();o.type="triangle";
+    o.frequency.setValueAtTime(340,t);o.frequency.exponentialRampToValueAtTime(210,t+0.08);
+    env(g,t,0.3,0.16);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.2);}
+  else{clap(t,perfect?0.55:0.42);
+    const o=AC.createOscillator(),g=AC.createGain();o.type="sine";
+    o.frequency.setValueAtTime(300,t);o.frequency.exponentialRampToValueAtTime(190,t+0.07);
+    env(g,t,0.34,0.18);o.connect(g);g.connect(master);o.start(t);o.stop(t+0.22);}
   if(perfect)wood(t,1320);}
 function missSound(){if(!AC)return;const t=AC.currentTime;kick(t,0.35);noiseHit(t,"lowpass",420,0.6,0.3,0.2);}
 function fanfare(win){if(!AC)return;const t=AC.currentTime+0.05;
   const seq=win?[523.25,659.25,783.99,1046.5,783.99,1046.5]:[392,349.23,311.13,261.63];
-  seq.forEach((f,i)=>{pluck(t+i*0.16,f,0.34);if(win&&i%2===0)kick(t+i*0.16,0.5);if(win)hat(t+i*0.16,true);});}
+  seq.forEach((f,i)=>{pluck(t+i*0.16,f,0.34);
+    if(win){taiko(t+i*0.16,i===seq.length-1?0.9:0.55,i===seq.length-1?72:98);
+      if(i%2===0)kick(t+i*0.16,0.45);hat(t+i*0.16,true);clap(t+i*0.16,0.25);}
+    else if(i===seq.length-1)taiko(t+i*0.16,0.6,64);});}
 
 /* chord progression Am - F - C - G, one bar each */
 const CHORDS=[{root:110,notes:[220,261.63,329.63,440,523.25]},
@@ -357,12 +381,14 @@ function scheduleAhead(){
   while(schedIdx<chart.beats.length && chart.beats[schedIdx].time<horizon){
     const b=chart.beats[schedIdx], t=startAt+b.time, spb=60/b.bpm;
     const beatInBar=schedIdx%4, bar=Math.floor(schedIdx/4), chord=CHORDS[bar%4];
-    /* layer 1: kick heartbeat */
-    if(beatInBar===0||beatInBar===2)kick(t,0.8); else kick(t,0.45);
+    /* layer 1: taiko don on 1+3 over electronic kick heartbeat */
+    if(beatInBar===0){taiko(t,0.75,84);kick(t,0.55);}
+    else if(beatInBar===2){taiko(t,0.6,98);kick(t,0.45);}
+    else kick(t,0.4);
     /* layer 2: hats on eighths */
     if(layer>=2){hat(t,false);hat(t+spb/2,beatInBar===3);}
-    /* layer 3: snare backbeat + shaker */
-    if(layer>=3){if(beatInBar===1||beatInBar===3)snare(t);
+    /* layer 3: electronic clap backbeat + shaker */
+    if(layer>=3){if(beatInBar===1||beatInBar===3){clap(t,0.42);snare(t);}
       noiseHit(t+spb/4,"highpass",9000,0.6,0.05,0.07);noiseHit(t+3*spb/4,"highpass",9000,0.6,0.05,0.07);}
     /* layer 4: woodblock clave + bass */
     if(layer>=4){if(beatInBar===0)bassNote(t,chord.root);if(beatInBar===2)bassNote(t,chord.root*1.5);
