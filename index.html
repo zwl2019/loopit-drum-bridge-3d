@@ -11,25 +11,26 @@
   /* ---------- HUD ---------- */
   #hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;pointer-events:none;z-index:5}
   #hudRow{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-  .hudBox{background:rgba(38,16,64,.55);border:1px solid rgba(255,190,120,.35);border-radius:14px;padding:6px 12px;backdrop-filter:none;min-width:86px}
-  .hudLabel{font-size:10px;letter-spacing:.18em;color:#ffc98a;font-weight:700}
-  .hudVal{font-size:22px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
-  #comboBox{text-align:center;min-width:96px}
+  .hudBox{background:rgba(38,16,64,.55);border:1px solid rgba(255,190,120,.35);border-radius:12px;padding:4px 10px;backdrop-filter:none;min-width:76px}
+  .hudLabel{font-size:9px;letter-spacing:.18em;color:#ffc98a;font-weight:700}
+  .hudVal{font-size:19px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  #comboBox{text-align:center;min-width:84px}
   #comboVal{color:#ffd76a}
   #comboBox.hot{border-color:#ffb347;background:rgba(96,32,10,.6)}
   #livesBox{text-align:right}
-  #livesVal{font-size:15px;letter-spacing:2px;color:#ff8f6b;line-height:1.5}
-  #layerRow{display:flex;align-items:center;gap:6px;margin-top:8px}
-  #layerLabel{font-size:10px;letter-spacing:.16em;font-weight:700;color:#ffe1b8;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-  .layerPip{flex:1;height:8px;border-radius:5px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);transition:background .18s}
+  #livesVal{font-size:13px;letter-spacing:1.5px;color:#ff8f6b;line-height:1.45}
+  #layerRow{display:flex;align-items:center;gap:6px;margin-top:6px}
+  #layerLabel{font-size:10px;letter-spacing:.16em;font-weight:700;color:#ffe1b8;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
+  .layerPip{flex:1;height:7px;border-radius:5px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);transition:background .18s}
   .layerPip.on{background:linear-gradient(90deg,#ff9a3d,#ffd76a)}
-  #progressWrap{margin-top:8px;height:8px;border-radius:5px;background:rgba(20,8,40,.55);border:1px solid rgba(255,190,120,.3);overflow:hidden}
+  #sectionLabel{font-size:10px;font-weight:700;letter-spacing:.14em;color:#ffe9c9;text-shadow:0 1px 5px rgba(0,0,0,.7);white-space:nowrap}
+  #progressWrap{margin-top:5px;height:6px;border-radius:5px;background:rgba(20,8,40,.55);border:1px solid rgba(255,190,120,.3);overflow:hidden}
   #progressBar{height:100%;width:0%;background:linear-gradient(90deg,#ff7a59,#ffb347,#ffd76a);border-radius:5px}
-  #sectionLabel{margin-top:5px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.22em;color:#ffe9c9;text-shadow:0 1px 5px rgba(0,0,0,.7)}
   /* ---------- buttons ---------- */
   .iconBtn{position:fixed;z-index:8;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,200,140,.55);background:rgba(38,16,64,.62);color:#ffe1b8;font-size:21px;cursor:pointer;display:flex;align-items:center;justify-content:center}
   .iconBtn:active{transform:scale(.93)}
-  #soundBtn{right:14px;bottom:calc(16px + env(safe-area-inset-bottom))}
+  /* Above .overlay (z-index:10) so it stays reachable on start/result screens. */
+  #soundBtn{right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20}
   #pauseBtn{left:14px;bottom:calc(16px + env(safe-area-inset-bottom));display:none}
   /* ---------- overlays ---------- */
   .overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(24,8,44,.38)}
@@ -42,6 +43,8 @@
   .bigBtn{display:block;width:100%;min-height:60px;border:none;border-radius:18px;background:linear-gradient(90deg,#ff7a59,#ffb347);color:#3a1402;font-size:21px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 24px rgba(255,140,60,.45)}
   .bigBtn:active{transform:scale(.97)}
   .subNote{margin-top:11px;font-size:12px;color:#cdb8e8}
+  .bestLine{margin-top:10px;font-size:14px;font-weight:800;letter-spacing:.08em;color:#ffd76a}
+  .bestLine:empty{display:none}
   #resultOverlay{display:none}
   #resultTitle{font-size:34px}
   #gradeVal{font-size:74px;font-weight:900;line-height:1;color:#ffd76a;margin:4px 0}
@@ -69,9 +72,8 @@
     <div class="hudBox" id="comboBox"><div class="hudLabel">COMBO</div><div class="hudVal" id="comboVal">0</div></div>
     <div class="hudBox" id="livesBox"><div class="hudLabel">HEARTS</div><div id="livesVal"></div></div>
   </div>
-  <div id="layerRow"><div id="layerLabel">DRUM LAYERS</div></div>
+  <div id="layerRow"><div id="layerLabel">LAYERS</div><div id="sectionLabel">PART 1 &middot; 92 BPM</div></div>
   <div id="progressWrap"><div id="progressBar"></div></div>
-  <div id="sectionLabel">PART 1 &middot; 92 BPM</div>
 </div>
 
 <div id="judge"></div>
@@ -79,7 +81,7 @@
 <div id="laneHints" style="display:none"><span>LEFT</span><span>CENTER</span><span>RIGHT</span></div>
 
 <button class="iconBtn" id="pauseBtn" aria-label="Pause">&#10073;&#10073;</button>
-<button class="iconBtn" id="soundBtn" aria-label="Sound on or off">&#128266;</button>
+<button class="iconBtn" id="soundBtn" aria-label="Sound on or off" aria-pressed="true">&#128266;</button>
 
 <div class="overlay" id="startOverlay">
   <div class="card">
@@ -92,6 +94,7 @@
       Cross all <b>3 parts</b> (92 &rarr; 108 &rarr; 124 BPM) to reach the band. Guard your <b>8 hearts</b>!
     </div>
     <button class="bigBtn" id="startBtn">&#9654;&nbsp; TAP TO START</button>
+    <div class="bestLine" id="bestStart"></div>
     <div class="subNote">Music and hopping start on your first tap. Sound switch is at the bottom right.</div>
   </div>
 </div>
@@ -102,6 +105,7 @@
     <h1 id="resultTitle">FULL ENSEMBLE!</h1>
     <div id="gradeVal">S</div>
     <p class="tagline" id="resultMsg"></p>
+    <div class="bestLine" id="bestResult"></div>
     <div class="statGrid">
       <div class="stat"><div class="v" id="stScore">0</div><div class="l">SCORE</div></div>
       <div class="stat"><div class="v" id="stCombo">0</div><div class="l">MAX COMBO</div></div>
@@ -131,7 +135,7 @@ const hud=$("hud"), scoreVal=$("scoreVal"), comboVal=$("comboVal"), comboBox=$("
 
 /* layer pips */
 const layerPips=[];
-for(let i=0;i<5;i++){const p=document.createElement("div");p.className="layerPip";$("layerRow").appendChild(p);layerPips.push(p);}
+for(let i=0;i<5;i++){const p=document.createElement("div");p.className="layerPip";$("layerRow").insertBefore(p,sectionLabel);layerPips.push(p);}
 
 /* ---------------- sizing / perf ---------------- */
 let W=0,H=0,DPR=1,bgCanvas=null;
@@ -299,10 +303,33 @@ let drumLane=1, drumFrom=1, hopT=1, hopDir=0, squash=0;
 let particles=[], ripples=[], floaters=[];
 let shake=0, lastBeatPulse=0, finaleAt=0;
 
+/* ---------------- personal best (localStorage) ---------------- */
+const BEST_KEY="drumBridge3dBestScore";
+let bestScore=0, isNewBest=false;
+try{
+  const saved=parseInt(localStorage.getItem(BEST_KEY),10);
+  if(Number.isFinite(saved)&&saved>0)bestScore=saved;
+}catch(e){/* storage unavailable: best simply does not persist */}
+function refreshBestUI(){
+  $("bestStart").textContent=bestScore>0
+    ?"PERSONAL BEST: "+bestScore.toLocaleString("en-US"):"";
+  $("bestResult").textContent=isNewBest
+    ?"NEW PERSONAL BEST: "+bestScore.toLocaleString("en-US")+"!"
+    :(bestScore>0?"PERSONAL BEST: "+bestScore.toLocaleString("en-US"):"");
+}
+function recordBest(){
+  isNewBest=score>bestScore;
+  if(isNewBest){
+    bestScore=score;
+    try{localStorage.setItem(BEST_KEY,String(bestScore));}catch(e){}
+  }
+  refreshBestUI();
+}
+
 function songTime(){return AC?AC.currentTime-startAt:-1;}
 function resetGame(){
   chart=buildChart();schedIdx=0;sectionShown=-1;
-  score=0;combo=0;maxCombo=0;lives=8;layer=1;
+  score=0;combo=0;maxCombo=0;lives=8;layer=1;isNewBest=false;
   nPerfect=nGood=nMiss=0;judgedUpTo=0;
   drumLane=1;drumFrom=1;hopT=1;particles=[];ripples=[];floaters=[];shake=0;
   updateHUD();
@@ -394,6 +421,7 @@ function applyMiss(n){
 function finish(win){
   if(state==="done")return;
   state="done";finaleAt=performance.now();
+  recordBest();
   fanfare(win);
   if(win)for(let i=0;i<3;i++)spawnBurst(i,LANE_COLORS[i],26);
   const total=nPerfect+nGood+nMiss;
@@ -691,7 +719,7 @@ function frame(now){
   drawDrummer(now);
   drawParticles(dt);
 }
-chart=buildChart();updateHUD();
+chart=buildChart();updateHUD();refreshBestUI();
 requestAnimationFrame(frame);
 
 /* ---------------- flow ---------------- */
@@ -711,6 +739,7 @@ $("againBtn").addEventListener("click",startGame);
 soundBtn.addEventListener("click",e=>{
   e.stopPropagation();soundOn=!soundOn;
   soundBtn.innerHTML=soundOn?"&#128266;":"&#128263;";
+  soundBtn.setAttribute("aria-pressed",String(soundOn));
   if(master)master.gain.setTargetAtTime(soundOn?0.9:0,AC.currentTime,0.02);
 });
 pauseBtn.addEventListener("click",e=>{
