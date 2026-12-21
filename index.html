@@ -18,7 +18,7 @@
   #comboVal{color:#ffd76a}
   #comboBox.hot{border-color:#ffb347;background:rgba(96,32,10,.6)}
   #livesBox{text-align:right}
-  #livesVal{font-size:13px;letter-spacing:1.5px;color:#ff8f6b;line-height:1.45}
+  #livesVal{font-size:10.5px;letter-spacing:.5px;color:#ff8f6b;line-height:1.9;white-space:nowrap}
   #layerRow{display:flex;align-items:center;gap:6px;margin-top:6px}
   #layerLabel{font-size:10px;letter-spacing:.16em;font-weight:700;color:#ffe1b8;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
   .layerPip{flex:1;height:7px;border-radius:5px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);transition:background .18s}
@@ -43,6 +43,8 @@
   .bigBtn{display:block;width:100%;min-height:60px;border:none;border-radius:18px;background:linear-gradient(90deg,#ff7a59,#ffb347);color:#3a1402;font-size:21px;font-weight:900;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 24px rgba(255,140,60,.45)}
   .bigBtn:active{transform:scale(.97)}
   .subNote{margin-top:11px;font-size:12px;color:#cdb8e8}
+  .soundToggle{display:block;margin:12px auto 0;min-height:44px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,200,140,.6);background:rgba(255,255,255,.08);color:#ffe1b8;font-size:15px;font-weight:800;letter-spacing:.08em;cursor:pointer}
+  .soundToggle:active{transform:scale(.96)}
   .bestLine{margin-top:10px;font-size:14px;font-weight:800;letter-spacing:.08em;color:#ffd76a}
   .bestLine:empty{display:none}
   #resultOverlay{display:none}
@@ -91,11 +93,12 @@
     <div class="howto">
       <b>Tap</b> the left, center or right lane as each drum stone reaches the glowing pads.<br>
       <b>Swipe</b> left or right to hop sideways. Keys <b>&larr; &darr; &rarr;</b> work too.<br>
-      Cross all <b>3 parts</b> (92 &rarr; 108 &rarr; 124 BPM) to reach the band. Guard your <b>8 hearts</b>!
+      Cross all <b>3 parts</b> (92 &rarr; 108 &rarr; 124 BPM) to reach the band. Guard your <b>12 hearts</b> &mdash; the first 3 misses are free, and every 8-combo restores a heart!
     </div>
     <button class="bigBtn" id="startBtn">&#9654;&nbsp; TAP TO START</button>
+    <button class="soundToggle" id="startSoundBtn" aria-label="Sound on or off" aria-pressed="true">&#128266;&nbsp; SOUND ON</button>
     <div class="bestLine" id="bestStart"></div>
-    <div class="subNote">Music and hopping start on your first tap. Sound switch is at the bottom right.</div>
+    <div class="subNote">Music and hopping start on your first tap. The sound switch above stays in sync with the one at the bottom right.</div>
   </div>
 </div>
 
@@ -131,14 +134,14 @@ const hud=$("hud"), scoreVal=$("scoreVal"), comboVal=$("comboVal"), comboBox=$("
       livesVal=$("livesVal"), progressBar=$("progressBar"), sectionLabel=$("sectionLabel"),
       judgeEl=$("judge"), toastEl=$("toast"), laneHints=$("laneHints"),
       startOverlay=$("startOverlay"), resultOverlay=$("resultOverlay"),
-      soundBtn=$("soundBtn"), pauseBtn=$("pauseBtn");
+      soundBtn=$("soundBtn"), startSoundBtn=$("startSoundBtn"), pauseBtn=$("pauseBtn");
 
 /* layer pips */
 const layerPips=[];
 for(let i=0;i<5;i++){const p=document.createElement("div");p.className="layerPip";$("layerRow").insertBefore(p,sectionLabel);layerPips.push(p);}
 
 /* ---------------- sizing / perf ---------------- */
-let W=0,H=0,DPR=1,bgCanvas=null;
+let W=0,H=0,DPR=0,bgCanvas=null; /* DPR starts 0 so resize() tiers it once */
 const lowEnd = (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4;
 let particleCap = lowEnd?55:120;
 const HORIZON=0.50, JUDGE_Y=0.785;
@@ -195,7 +198,7 @@ function applySize(){
   buildBackground();
 }
 function resize(){
-  if(!DPR)DPR=Math.min(window.devicePixelRatio||1,lowEnd?1.4:1.75);
+  if(!DPR)DPR=Math.min(window.devicePixelRatio||1,lowEnd?1.25:1.5);
   W=window.innerWidth;H=window.innerHeight;
   applySize();
 }
@@ -203,11 +206,14 @@ window.addEventListener("resize",resize);resize();
 
 /* ---------------- song structure ---------------- */
 const SECTIONS=[
-  {start:0, end:30, bpm:92,  label:"PART 1 · 92 BPM",  offbeat:0.00, rest:0.14},
-  {start:30,end:60, bpm:108, label:"PART 2 · 108 BPM", offbeat:0.34, rest:0.06},
-  {start:60,end:90, bpm:124, label:"PART 3 · 124 BPM", offbeat:0.55, rest:0.00}
+  {start:0, end:30, bpm:92,  label:"PART 1 · 92 BPM",  offbeat:0.00, rest:0.20},
+  {start:30,end:60, bpm:108, label:"PART 2 · 108 BPM", offbeat:0.22, rest:0.10},
+  {start:60,end:90, bpm:124, label:"PART 3 · 124 BPM", offbeat:0.38, rest:0.00}
 ];
-const SONG_LEN=90, PERFECT_WIN=0.095, GOOD_WIN=0.19;
+/* Forgiving windows: a normal player (timing sigma ~80ms, ~8% lane slips)
+   survives the full 90s in simulation; see hearts economy below. */
+const SONG_LEN=90, PERFECT_WIN=0.14, GOOD_WIN=0.27;
+const MAX_LIVES=12, GRACE_MISSES=3; /* first 3 misses cost no heart */
 const LANE_COLORS=["#ff7a59","#2ec4b6","#ffd166"];
 const LANE_DARK=["#c94f38","#1d8f83","#d9a441"];
 
@@ -321,7 +327,8 @@ const MELODY=[0,2,4,2, 3,2,1,2, 0,2,4,3, 2,1,2,-1]; /* 16 eighths over 2 bars */
 /* ---------------- game state ---------------- */
 let state="menu"; /* menu | playing | paused | done */
 let chart=null, startAt=0, schedIdx=0, sectionShown=-1;
-let score=0, combo=0, maxCombo=0, lives=8, layer=1;
+let score=0, combo=0, maxCombo=0, lives=MAX_LIVES, layer=1;
+let stumbleUntil=-1, emptyTapTimes=[]; /* anti-mash */
 let nPerfect=0,nGood=0,nMiss=0, judgedUpTo=0;
 let drumLane=1, drumFrom=1, hopT=1, hopDir=0, squash=0;
 let particles=[], ripples=[], floaters=[];
@@ -353,7 +360,8 @@ function recordBest(){
 function songTime(){return AC?AC.currentTime-startAt:-1;}
 function resetGame(){
   chart=buildChart();schedIdx=0;sectionShown=-1;
-  score=0;combo=0;maxCombo=0;lives=8;layer=1;isNewBest=false;
+  score=0;combo=0;maxCombo=0;lives=MAX_LIVES;layer=1;isNewBest=false;
+  stumbleUntil=-1;emptyTapTimes=[];
   nPerfect=nGood=nMiss=0;judgedUpTo=0;
   drumLane=1;drumFrom=1;hopT=1;particles=[];ripples=[];floaters=[];shake=0;
   updateHUD();
@@ -362,7 +370,7 @@ function updateHUD(){
   scoreVal.textContent=score.toLocaleString("en-US");
   comboVal.textContent=combo;
   comboBox.classList.toggle("hot",combo>=12);
-  let hearts="";for(let i=0;i<8;i++)hearts+=i<lives?"♥":"♡";
+  let hearts="";for(let i=0;i<MAX_LIVES;i++)hearts+=i<lives?"♥":"♡";
   livesVal.textContent=hearts;
   layerPips.forEach((p,i)=>p.classList.toggle("on",i<layer));
 }
@@ -413,6 +421,10 @@ function drumLaneFloat(){
 function judgeTap(lane,atTime){
   if(state!=="playing")return;
   hopTo(lane);
+  /* Anti-mash is the empty-tap stumble below, not a tap cooldown: a cooldown
+     punishes legit offbeat taps (0.242s apart) whose timing errors overlap.
+     Taps during a stumble lock do not judge. */
+  if(atTime<stumbleUntil)return;
   let best=null,bestAbs=1e9;
   for(const n of chart.notes){
     if(n.time<atTime-GOOD_WIN)continue;
@@ -421,8 +433,15 @@ function judgeTap(lane,atTime){
     const d=Math.abs(n.time-atTime);
     if(d<bestAbs){bestAbs=d;best=n;}
   }
-  if(!best){ /* empty hop: splash only, no penalty */
-    spawnRipple(lane,"rgba(255,255,255,0.5)");return;
+  if(!best){ /* empty hop: splash only; repeated empty taps = mashing */
+    spawnRipple(lane,"rgba(255,255,255,0.5)");
+    emptyTapTimes=emptyTapTimes.filter(x=>atTime-x<0.7);
+    emptyTapTimes.push(atTime);
+    if(emptyTapTimes.length>=4){
+      emptyTapTimes=[];stumbleUntil=atTime+0.5;combo=0;
+      showJudge("STUMBLE","#cdb8e8");updateHUD();
+    }
+    return;
   }
   best.hit=true;combo++;maxCombo=Math.max(maxCombo,combo);
   const perfect=bestAbs<=PERFECT_WIN;
@@ -434,12 +453,14 @@ function judgeTap(lane,atTime){
     showJudge("GOOD","#7ef0d4");tomHit(lane,false);
     spawnBurst(lane,LANE_COLORS[lane],6);
   }
-  if(combo>0&&combo%16===0&&lives<8){lives++;showToast("HEART +1");}
+  if(combo>0&&combo%8===0&&lives<MAX_LIVES){lives++;showToast("HEART +1");}
   spawnRipple(lane,LANE_COLORS[lane]);
   updateHUD();
 }
 function applyMiss(n){
-  n.missed=true;nMiss++;combo=0;lives--;layer=Math.max(1,layer-1);shake=7;
+  n.missed=true;nMiss++;combo=0;layer=Math.max(1,layer-1);shake=7;
+  if(nMiss<=GRACE_MISSES)showToast("SHIELD! NO HEART LOST");
+  else lives--;
   showJudge("MISS","#ff6b81");missSound();spawnRipple(n.lane,"rgba(255,90,110,0.8)");
   updateHUD();
   if(lives<=0)finish(false);
@@ -555,7 +576,7 @@ function drawBridge(now,t){
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);
   return "rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+","+a+")";}
 function drawStone(lane,z,opts){
-  const p=project(lane-1,z,0), r=Math.min(W,540)*0.126*Math.pow(p.s,0.9);
+  const p=project(lane-1,z,0), r=Math.min(W,540)*0.142*Math.pow(p.s,0.9);
   if(r<1.2||p.y>H+r*2)return;
   const col=opts.color, dark=opts.dark;
   /* side thickness */
@@ -606,17 +627,25 @@ function drawPads(t){
   if(chart&&state==="playing"){
     for(const b of chart.beats){const d=t-b.time;if(d>=0&&d<0.22)pulse=Math.max(pulse,1-d/0.22);if(b.time>t)break;}
   }
+  /* glowing judgement line across all three pads */
+  const jl=project(-1.5,6.2,0),jr=project(1.5,6.2,0);
+  ctx.strokeStyle="rgba(255,214,120,"+(0.28+0.30*pulse)+")";
+  ctx.lineWidth=9+5*pulse;
+  ctx.beginPath();ctx.moveTo(jl.x,jl.y);ctx.lineTo(jr.x,jr.y);ctx.stroke();
+  ctx.strokeStyle="rgba(255,244,214,"+(0.75+0.25*pulse)+")";
+  ctx.lineWidth=2.6+2*pulse;
+  ctx.beginPath();ctx.moveTo(jl.x,jl.y);ctx.lineTo(jr.x,jr.y);ctx.stroke();
   for(let lane=0;lane<3;lane++){
-    const p=project(lane-1,6.2,0),r=Math.min(W,540)*0.138;
-    ctx.strokeStyle=hexA(LANE_COLORS[lane],0.55+0.45*pulse);
-    ctx.lineWidth=3+3.4*pulse;
+    const p=project(lane-1,6.2,0),r=Math.min(W,540)*0.152;
+    ctx.strokeStyle=hexA(LANE_COLORS[lane],0.65+0.35*pulse);
+    ctx.lineWidth=3.6+3.4*pulse;
     ctx.beginPath();ctx.ellipse(p.x,p.y,r*(1+0.05*pulse),r*0.40*(1+0.05*pulse),0,0,6.283);ctx.stroke();
-    ctx.fillStyle=hexA(LANE_COLORS[lane],0.13+0.13*pulse);
+    ctx.fillStyle=hexA(LANE_COLORS[lane],0.16+0.14*pulse);
     ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*0.40,0,0,6.283);ctx.fill();
   }
   /* ripples */
   for(const rp of ripples){
-    const p=project(rp.lane-1,6.2,0),r=Math.min(W,540)*0.138*(1+rp.t*2.6);
+    const p=project(rp.lane-1,6.2,0),r=Math.min(W,540)*0.152*(1+rp.t*2.6);
     ctx.strokeStyle=rp.color;ctx.globalAlpha=Math.max(0,0.85-rp.t*1.7);ctx.lineWidth=3.4;
     ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*0.40,0,0,6.283);ctx.stroke();ctx.globalAlpha=1;
   }
@@ -730,6 +759,7 @@ function frame(now){
       /* section toast + label */
       const sec=t<30?0:t<60?1:2;
       if(sec!==sectionShown){sectionShown=sec;sectionLabel.textContent=SECTIONS[sec].label;
+        if(sec>0){lives=Math.min(MAX_LIVES,lives+3);updateHUD();} /* new part refills hearts */
         if(sec>0||t>0.4)showToast(SECTIONS[sec].label);}
       progressBar.style.width=Math.min(100,t/SONG_LEN*100)+"%";
       if(t>=SONG_LEN+0.4)finish(true);
@@ -762,12 +792,18 @@ function startGame(){
 }
 $("startBtn").addEventListener("click",startGame);
 $("againBtn").addEventListener("click",startGame);
-soundBtn.addEventListener("click",e=>{
-  e.stopPropagation();soundOn=!soundOn;
-  soundBtn.innerHTML=soundOn?"&#128266;":"&#128263;";
-  soundBtn.setAttribute("aria-pressed",String(soundOn));
-  if(master)master.gain.setTargetAtTime(soundOn?0.9:0,AC.currentTime,0.02);
-});
+/* One sound state, two switches (start card + bottom right), always synced. */
+function setSound(on){
+  soundOn=on;
+  soundBtn.innerHTML=on?"&#128266;":"&#128263;";
+  soundBtn.setAttribute("aria-pressed",String(on));
+  startSoundBtn.innerHTML=on?"&#128266;&nbsp; SOUND ON":"&#128263;&nbsp; SOUND OFF";
+  startSoundBtn.setAttribute("aria-pressed",String(on));
+  if(master&&AC)master.gain.setTargetAtTime(on?0.9:0,AC.currentTime,0.02);
+}
+soundBtn.addEventListener("click",e=>{e.stopPropagation();setSound(!soundOn);});
+startSoundBtn.addEventListener("click",e=>{e.stopPropagation();setSound(!soundOn);});
+setSound(true);
 pauseBtn.addEventListener("click",e=>{
   e.stopPropagation();if(!AC)return;
   if(state==="playing"){state="paused";AC.suspend();pauseBtn.innerHTML="&#9654;";showToast("PAUSED");}
@@ -803,6 +839,7 @@ function endPointer(e){
 canvas.addEventListener("pointerup",endPointer);
 canvas.addEventListener("pointercancel",()=>{pointer=null;});
 window.addEventListener("keydown",e=>{
+  if(e.repeat)return; /* holding a key must not machine-gun judgements */
   if(state==="menu"&&(e.key===" "||e.key==="Enter")){startGame();return;}
   if(state==="done"&&(e.key===" "||e.key==="Enter")){startGame();return;}
   if(state!=="playing")return;
